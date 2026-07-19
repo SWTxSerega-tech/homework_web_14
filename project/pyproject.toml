@@ -1,0 +1,33 @@
+[project]
+name = "project"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "SWTxSerega-tech",email = "happycraft2468@gmail.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12,<4"
+dependencies = [
+    "fastapi (>=0.139.1,<0.140.0)",
+    "pyjwt (>=2.13.0,<3.0.0)",
+    "passlib[bcrypt] (>=1.7.4,<2.0.0)",
+    "psycopg2 (>=2.9.12,<3.0.0)",
+    "sqlalchemy (>=2.0.51,<3.0.0)",
+    "redis (>=8.0.1,<9.0.0)",
+    "cloudinary (>=1.45.0,<2.0.0)",
+    "fastapi-mail (>=1.6.5,<2.0.0)",
+    "fastapi-limiter (>=0.2.0,<0.3.0)",
+    "pydantic (>=2.13.4,<3.0.0)",
+    "uvicorn (>=0.51.0,<0.52.0)",
+    "dotenv (>=0.9.9,<0.10.0)",
+    "sphinx (>=9.1.0,<10.0.0)",
+    "pytest (>=9.1.1,<10.0.0)",
+    "pytest-cov (>=7.1.0,<8.0.0)"
+]
+    
+[tool.poetry]
+packages = [{include = "project", from = "src"}]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
