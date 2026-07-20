@@ -1,5 +1,5 @@
 from datetime import date
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 class ContactBase(BaseModel):
     first_name: str = Field(..., max_length=50)
@@ -19,8 +19,7 @@ class ContactResponse(ContactBase):
     id: int
     user_id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class UserCreate(BaseModel):
     email: EmailStr
@@ -32,8 +31,7 @@ class UserResponse(BaseModel):
     is_verified: bool
     avatar_url: str | None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class Token(BaseModel):
     access_token: str

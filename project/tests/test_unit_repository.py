@@ -1,86 +1,100 @@
+"""Unit tests for database access functions in the repository/CRUD layer (crud.py)."""
+
 import unittest
-from unittest.mock import MagicMock
 from datetime import date
-from sqlalchemy.orm import Session
-from src.project.models import Contact, User
-from src.project.schemas import ContactCreate, ContactUpdate, UserCreate
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from src.project.database import Base
+from src.project.models import User, Contact
+from src.project.schemas import UserCreate, ContactCreate, ContactUpdate
 import src.project.crud as crud
 
+
 class TestCRUD(unittest.TestCase):
+    """Test suite verifying direct CRUD database operations."""
 
     def setUp(self):
-        self.session = MagicMock(spec=Session)
-        self.user_id = 1
+        """Sets up an isolated in-memory SQLite database session before each test."""
+        self.engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(bind=self.engine)
+        Session = sessionmaker(bind=self.engine)
+        self.session = Session()
 
-    def test_get_user_by_email_found(self):
-        user = User(id=1, email="test@example.com")
-        self.session.query().filter().first.return_value = user
-        result = crud.get_user_by_email(db=self.session, email="test@example.com")
-        self.assertEqual(result, user)
+    def tearDown(self):
+        """Closes session and drops all tables after each test completes."""
+        self.session.close()
+        Base.metadata.drop_all(bind=self.engine)
 
-    def test_get_user_by_email_not_found(self):
-        self.session.query().filter().first.return_value = None
-        result = crud.get_user_by_email(db=self.session, email="wrong@example.com")
-        self.assertIsNone(result)
+    def test_create_and_get_user(self):
+        """Tests user creation and retrieval by email address."""
+        user_data = UserCreate(email="test@example.com", password="password123")
+        user = crud.create_user(self.session, user_data)
+        self.assertEqual(user.email, "test@example.com")
 
-    def test_create_user(self):
-        user_data = UserCreate(email="new@example.com", password="password123")
-        result = crud.create_user(db=self.session, user_data=user_data)
-        self.assertEqual(result.email, "new@example.com")
-        self.assertTrue(self.session.add.called)
-        self.assertTrue(self.session.commit.called)
+        found_user = crud.get_user_by_email(self.session, "test@example.com")
+        self.assertIsNotNone(found_user)
+        self.assertEqual(found_user.id, user.id)
 
-    def test_get_contacts(self):
-        contacts = [Contact(id=1, user_id=self.user_id), Contact(id=2, user_id=self.user_id)]
-        self.session.query().filter().offset().limit().all.return_value = contacts
-        result = crud.get_contacts(db=self.session, user_id=self.user_id)
-        self.assertEqual(result, contacts)
+    def test_user_operations(self):
+        """Tests user field updates such as refresh tokens, email verification, avatar URLs, and password resets."""
+        user_data = UserCreate(email="user2@example.com", password="password123")
+        user = crud.create_user(self.session, user_data)
 
-    def test_get_contact_by_id_found(self):
-        contact = Contact(id=1, user_id=self.user_id)
-        self.session.query().filter().first.return_value = contact
-        result = crud.get_contact_by_id(db=self.session, contact_id=1, user_id=self.user_id)
-        self.assertEqual(result, contact)
+        crud.update_user_refresh_token(self.session, user, "token123")
+        self.assertEqual(user.refresh_token, "token123")
 
-    def test_create_contact(self):
-        contact_data = ContactCreate(
-            first_name="John", last_name="Doe", email="john@example.com",
-            phone="123456789", birthday=date(1990, 1, 1), additional_data=None
+        crud.verify_user_email(self.session, user)
+        self.assertTrue(user.is_verified)
+
+        crud.update_user_avatar(self.session, user, "http://avatar.url")
+        self.assertEqual(user.avatar_url, "http://avatar.url")
+
+        crud.reset_user_password(self.session, user, "new_hashed_password")
+        self.assertEqual(user.hashed_password, "new_hashed_password")
+
+    def test_contact_crud(self):
+        """Tests creating, fetching, searching, updating, and deleting contact records."""
+        user_data = UserCreate(email="contacts_owner@example.com", password="password123")
+        user = crud.create_user(self.session, user_data)
+
+        c_data = ContactCreate(
+            first_name="John",
+            last_name="Doe",
+            email="john@example.com",
+            phone="1234567890",
+            birthday=date(1990, 1, 1),
+            additional_data="Note"
         )
-        result = crud.create_contact(db=self.session, contact=contact_data, user_id=self.user_id)
-        self.assertEqual(result.first_name, "John")
-        self.assertEqual(result.user_id, self.user_id)
+        contact = crud.create_contact(self.session, c_data, user.id)
+        self.assertEqual(contact.first_name, "John")
 
-    def test_update_contact_found(self):
-        contact_data = ContactUpdate(
-            first_name="Jane", last_name="Doe", email="jane@example.com",
-            phone="987654321", birthday=date(1990, 1, 1), additional_data="Updated"
+        contacts = crud.get_contacts(self.session, user.id)
+        self.assertEqual(len(contacts), 1)
+
+        single = crud.get_contact_by_id(self.session, contact.id, user.id)
+        self.assertIsNotNone(single)
+
+        search_res = crud.search_contacts(self.session, "John", user.id)
+        self.assertEqual(len(search_res), 1)
+
+        birthdays = crud.get_upcoming_birthdays(self.session, user.id)
+        self.assertIsInstance(birthdays, list)
+
+        u_data = ContactUpdate(
+            first_name="Jane",
+            last_name="Doe",
+            email="jane@example.com",
+            phone="1234567890",
+            birthday=date(1990, 1, 1),
+            additional_data="Updated"
         )
-        existing_contact = Contact(id=1, first_name="John", user_id=self.user_id)
-        self.session.query().filter().first.return_value = existing_contact
-        result = crud.update_contact(db=self.session, contact_id=1, contact_data=contact_data, user_id=self.user_id)
-        self.assertEqual(result.first_name, "Jane")
+        updated = crud.update_contact(self.session, contact.id, u_data, user.id)
+        self.assertEqual(updated.first_name, "Jane")
 
-    def test_update_contact_not_found(self):
-        contact_data = ContactUpdate(
-            first_name="Jane", last_name="Doe", email="jane@example.com",
-            phone="987654321", birthday=date(1990, 1, 1), additional_data=None
-        )
-        self.session.query().filter().first.return_value = None
-        result = crud.update_contact(db=self.session, contact_id=1, contact_data=contact_data, user_id=self.user_id)
-        self.assertIsNone(result)
+        deleted = crud.delete_contact(self.session, contact.id, user.id)
+        self.assertIsNotNone(deleted)
+        self.assertIsNone(crud.get_contact_by_id(self.session, contact.id, user.id))
 
-    def test_delete_contact_found(self):
-        existing_contact = Contact(id=1, user_id=self.user_id)
-        self.session.query().filter().first.return_value = existing_contact
-        result = crud.delete_contact(db=self.session, contact_id=1, user_id=self.user_id)
-        self.assertEqual(result, existing_contact)
-        self.assertTrue(self.session.delete.called)
-
-    def test_delete_contact_not_found(self):
-        self.session.query().filter().first.return_value = None
-        result = crud.delete_contact(db=self.session, contact_id=1, user_id=self.user_id)
-        self.assertIsNone(result)
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertIsNone(crud.update_contact(self.session, 999, u_data, user.id))
+        self.assertIsNone(crud.delete_contact(self.session, 999, user.id))

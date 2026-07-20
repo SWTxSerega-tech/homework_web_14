@@ -16,13 +16,15 @@ dependencies = [
     "redis (>=8.0.1,<9.0.0)",
     "cloudinary (>=1.45.0,<2.0.0)",
     "fastapi-mail (>=1.6.5,<2.0.0)",
-    "fastapi-limiter (>=0.2.0,<0.3.0)",
+    "fastapi-limiter (>=0.1.6,<0.2.0)",
     "pydantic (>=2.13.4,<3.0.0)",
     "uvicorn (>=0.51.0,<0.52.0)",
     "dotenv (>=0.9.9,<0.10.0)",
     "sphinx (>=9.1.0,<10.0.0)",
     "pytest (>=9.1.1,<10.0.0)",
-    "pytest-cov (>=7.1.0,<8.0.0)"
+    "pytest-cov (>=7.1.0,<8.0.0)",
+    "python-multipart (>=0.0.32,<0.0.33)",
+    "bcrypt (<4.1.0)"
 ]
     
 [tool.poetry]

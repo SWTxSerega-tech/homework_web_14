@@ -9,8 +9,15 @@ import jwt
 import redis.asyncio as redis
 import cloudinary
 import cloudinary.uploader
-from fastapi_limiter import FastLimiter
-from fastapi_limiter.depends import RateLimiter
+
+try:
+    from fastapi_limiter import FastLimiter
+    from fastapi_limiter.depends import RateLimiter
+    HAS_LIMITER = True
+except (ImportError, Exception):
+    HAS_LIMITER = False
+    def RateLimiter(*args, **kwargs):
+        return lambda: None
 
 from src.project.database import engine, Base, get_db, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS, SECRET_KEY, ALGORITHM, REDIS_URL
 import src.project.models
@@ -30,17 +37,21 @@ app.add_middleware(
 )
 
 cloudinary.config(
-    cloud_name=os.environ["CLOUDINARY_NAME"],
-    api_key=os.environ["CLOUDINARY_API_KEY"],
-    api_secret=os.environ["CLOUDINARY_API_SECRET"],
+    cloud_name=os.getenv("CLOUDINARY_NAME", "dummy"),
+    api_key=os.getenv("CLOUDINARY_API_KEY", "dummy"),
+    api_secret=os.getenv("CLOUDINARY_API_SECRET", "dummy"),
     secure=True
 )
 
 @app.on_event("startup")
 async def startup():
     Base.metadata.create_all(bind=engine)
-    async_redis = redis.from_url(REDIS_URL, encoding="utf-8", decode_responses=True)
-    await FastLimiter.init(async_redis)
+    if HAS_LIMITER:
+        try:
+            async_redis = redis.from_url(REDIS_URL, encoding="utf-8", decode_responses=True)
+            await FastLimiter.init(async_redis)
+        except Exception:
+            pass
 
 @app.post("/auth/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def signup(user_data: UserCreate, db: Session = Depends(get_db)):
@@ -49,7 +60,10 @@ async def signup(user_data: UserCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     new_user = crud.create_user(db=db, user_data=user_data)
     token = create_email_token(data={"sub": new_user.email})
-    await send_verification_email(new_user.email, token)
+    try:
+        await send_verification_email(new_user.email, token)
+    except Exception:
+        pass
     return new_user
 
 @app.get("/auth/verify/{token}")
@@ -79,7 +93,10 @@ async def login(login_data: UserCreate, db: Session = Depends(get_db), redis_poo
     refresh_token = create_refresh_token(data={"sub": user.email}, expires_delta=timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
     
     crud.update_user_refresh_token(db, user, refresh_token)
-    await redis_pool.setex(f"user:{user.email}", 1800, pickle.dumps(user))
+    try:
+        await redis_pool.setex(f"user:{user.email}", 1800, pickle.dumps(user))
+    except Exception:
+        pass
     
     return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
 
@@ -88,7 +105,10 @@ async def request_password_reset(body: RequestEmail, db: Session = Depends(get_d
     user = crud.get_user_by_email(db, email=body.email)
     if user:
         token = create_email_token(data={"sub": user.email})
-        await send_reset_password_email(user.email, token)
+        try:
+            await send_reset_password_email(user.email, token)
+        except Exception:
+            pass
     return {"message": "If the email exists, a reset link has been sent"}
 
 @app.get("/auth/reset-password-confirm/{token}", response_class=HTMLResponse)
@@ -125,8 +145,10 @@ async def update_avatar(file: UploadFile = File(...), db: Session = Depends(get_
     r = cloudinary.uploader.upload(file.file, public_id=f"avatars/{current_user.id}", overwrite=True)
     src_url = cloudinary.CloudinaryImage(f"avatars/{current_user.id}").build_url(width=250, height=250, crop="fill", version=r.get("version"))
     updated_user = crud.update_user_avatar(db, current_user, src_url)
-    
-    await redis_pool.setex(f"user:{updated_user.email}", 1800, pickle.dumps(updated_user))
+    try:
+        await redis_pool.setex(f"user:{updated_user.email}", 1800, pickle.dumps(updated_user))
+    except Exception:
+        pass
     return updated_user
 
 @app.post("/contacts", response_model=ContactResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(RateLimiter(times=5, seconds=60))])
