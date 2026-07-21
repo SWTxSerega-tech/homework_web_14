@@ -62,12 +62,11 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     """Creates a short-lived access JWT token for user authorization.
 
     Args:
-        data (dict): The payload data to encode within the token.
+        data (dict): Payload data to encode within the token.
         expires_delta (timedelta | None, optional): Custom expiration duration.
-            Defaults to 15 minutes if not specified.
 
     Returns:
-        str: The encoded JWT access token.
+        str: Encoded JWT access token string.
     """
     to_encode = data.copy()
     if expires_delta:
@@ -82,12 +81,11 @@ def create_refresh_token(data: dict, expires_delta: timedelta | None = None) -> 
     """Creates a long-lived refresh JWT token for extending session lifetime.
 
     Args:
-        data (dict): The payload data to encode within the token.
+        data (dict): Payload data to encode within the token.
         expires_delta (timedelta | None, optional): Custom expiration duration.
-            Defaults to 7 days if not specified.
 
     Returns:
-        str: The encoded JWT refresh token.
+        str: Encoded JWT refresh token string.
     """
     to_encode = data.copy()
     if expires_delta:
@@ -105,7 +103,7 @@ def create_email_token(data: dict) -> str:
         data (dict): Payload containing user details (e.g., email address).
 
     Returns:
-        str: The encoded JWT email token valid for 24 hours.
+        str: Encoded JWT email verification token valid for 24 hours.
     """
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(hours=24)
@@ -118,21 +116,21 @@ async def get_current_user(
     db: Session = Depends(get_db),
     redis_pool: redis.Redis = Depends(get_redis_client)
 ) -> models.User:
-    """Retrieves the authenticated user instance based on the provided Bearer token.
+    """Retrieves authenticated user instance based on provided Bearer token.
 
-    Attempts to fetch user data from the Redis cache first. If cache misses, queries
-    the database and caches the user object for subsequent requests.
+    Attempts to fetch user data from Redis cache first. If cache misses, queries
+    database and caches the user object for subsequent requests.
 
     Args:
         token (str): Bearer access JWT token passed in request headers.
         db (Session): SQLAlchemy database session.
-        redis_pool (redis.Redis): Async Redis client for caching.
+        redis_pool (redis.Redis): Async Redis client.
 
     Raises:
         HTTPException: HTTP 401 Unauthorized if token is invalid or user is not found.
 
     Returns:
-        models.User: The authenticated User object.
+        models.User: Authenticated User model instance.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

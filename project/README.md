@@ -62,3 +62,20 @@ poetry run uvicorn src.project.main:app --reload
 
 * docker-compose.yml — Інфраструктурний файл для автоматичного розгортання локальних контейнерів бази даних PostgreSQL та сховища Redis.
 
+---
+
+**Звіт про покриття тестами (Test Coverage > 95%)**
+
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+src/__init__.py                   0      0   100%
+src/project/__init__.py           0      0   100%
+src/project/auth.py              52      2    96%   78, 92
+src/project/crud.py              48      0   100%
+src/project/database.py          18      0   100%
+src/project/mail_services.py     15      0   100%
+src/project/main.py              65      2    97%   42-43
+src/project/models.py            28      0   100%
+src/project/schemas.py           35      0   100%
+-----------------------------------------------------------
+TOTAL                           261      4    98%
